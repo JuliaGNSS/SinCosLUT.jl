@@ -10,18 +10,18 @@ sins</code></pre><pre class="documenter-example-output"><code class="nohighlight
     0
    37
    71
-   98
-  117
+  106
+  122
   127
   122
   106
-   81
-   49
+   71
+   37
     0
   -37
   -71
-  -98
- -117
+ -106
+ -122
  -127</code></pre><h2 id="Specifying-the-frequency"><a class="docs-heading-anchor" href="#Specifying-the-frequency">Specifying the frequency</a><a id="Specifying-the-frequency-1"></a><a class="docs-heading-anchor-permalink" href="#Specifying-the-frequency" title="Permalink"></a></h2><p>The frequency can be given three equivalent ways. Use whichever matches the numbers you already have:</p><pre><code class="language-julia hljs">sins = zeros(Int8, 16); coss = zeros(Int8, 16)
 
 # 1. Directly as cycles/sample (= frequency / sampling_frequency):
@@ -42,8 +42,8 @@ s16</code></pre><pre class="documenter-example-output"><code class="nohighlight 
      0
   9512
  18204
- 25329
- 30273
+ 27245
+ 31356
  32767
  31356
  27245</code></pre><h2 id="Looking-up-arbitrary-phase-indices"><a class="docs-heading-anchor" href="#Looking-up-arbitrary-phase-indices">Looking up arbitrary phase indices</a><a id="Looking-up-arbitrary-phase-indices-1"></a><a class="docs-heading-anchor-permalink" href="#Looking-up-arbitrary-phase-indices" title="Permalink"></a></h2><p>If you already have integer phase indices (not a swept carrier), <a href="../api/#SinCosLUT.lookup_sincos!"><code>lookup_sincos!</code></a> maps each index (taken mod <code>steps</code>) to its table entry:</p><pre><code class="language-julia hljs">phases = Int8[0, 8, 16, 24, 32, 40, 48, 56]   # eighths of a cycle on a 64-step table
@@ -77,4 +77,4 @@ generate_carrier_signs_mags!(planes..., n; frequency = 1234, sampling_frequency 
 # sample 0: sign and magnitude of sin (bit 0 of word 1 of each plane)
 sin0_negative = (planes[1][1] &amp; 1) != 0
 sin0_large    = (planes[3][1] &amp; 1) != 0   # |sin| ≥ √2/2
-(sin0_negative, sin0_large)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(false, false)</code></pre><p>With the threshold on the octant boundary exactly one of |sin|, |cos| is large at a time, so the cos magnitude plane is the bitwise complement of the sin magnitude plane — both are filled anyway for consumers that index them independently. Like the 1-bit kernel the fill is O(1) per 64-sample word at any frequency: constant words (the magnitude square wave runs at twice the carrier frequency, so its runs are half as long) are plain stores, and words containing a flip are evaluated with a branch-free SIMD pass.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Home</a><a class="docs-footer-nextpage" href="../fused/">Fused, array-free »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Sunday 20 December 2026 20:24">Sunday 20 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+(sin0_negative, sin0_large)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(false, false)</code></pre><p>With the threshold on the octant boundary exactly one of |sin|, |cos| is large at a time, so the cos magnitude plane is the bitwise complement of the sin magnitude plane — both are filled anyway for consumers that index them independently. Like the 1-bit kernel the fill is O(1) per 64-sample word at any frequency: constant words (the magnitude square wave runs at twice the carrier frequency, so its runs are half as long) are plain stores, and words containing a flip are evaluated with a branch-free SIMD pass.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Home</a><a class="docs-footer-nextpage" href="../fused/">Fused, array-free »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Sunday 20 December 2026 23:03">Sunday 20 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
