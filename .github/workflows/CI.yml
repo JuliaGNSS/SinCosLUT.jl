@@ -20,7 +20,7 @@ jobs:
         version: ['1.10', '1']   # LTS (compat floor) and latest stable
         os:
           - ubuntu-latest        # x86_64: exercises AVX-512 / AVX2 / portable per the runner's CPU
-          - macos-14             # Apple Silicon (AArch64): exercises the NEON tbl4 backend
+          - macos-15             # Apple Silicon (AArch64): exercises the NEON tbl4 backend
         include:
           # ARM Linux runner (free for public repos) — also exercises the NEON backend.
           - version: '1'
