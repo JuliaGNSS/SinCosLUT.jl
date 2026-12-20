@@ -47,7 +47,7 @@ tool — see [Choosing a package](@ref).
 phase index for sample `n` is
 
 ```math
-\left\lfloor \frac{\texttt{freq\_word} \cdot n}{2^{32 - \log_2 \texttt{steps}}} \right\rfloor,
+\left\lfloor \frac{\texttt{freq\_word} \cdot n + 2^{31 - \log_2 \texttt{steps}}}{2^{32 - \log_2 \texttt{steps}}} \right\rfloor \bmod \texttt{steps},
 \qquad \texttt{freq\_word} = \operatorname{round}\!\left(\frac{f}{f_s} \cdot 2^{32}\right)
 ```
 
@@ -56,8 +56,14 @@ The phase therefore accumulates **no** rounding error, even over billions of sam
 unlike a floating-point `acc += step` accumulator that drifts a little more with every
 add.
 
-The only residual is that the synthesised frequency is quantised to the nearest
-`f_s / 2^32` (≈ 0.0006 Hz at 5 MHz) — a uniform, dead-zone-free grid. That is a fixed
+The added half step rounds the phase to the *nearest* table entry rather than truncating
+it, so the replica has no mean phase bias relative to an exact sin/cos (the residual is a
+zero-mean sawtooth of ±π/`steps`). It is folded into the start value of the accumulator,
+so it costs nothing per sample.
+
+Beyond that table quantisation, the only residual is that the synthesised frequency is
+quantised to the nearest `f_s / 2^32` (≈ 0.0006 Hz at 5 MHz) — a uniform, dead-zone-free
+grid. That is a fixed
 sub-milliHz frequency *offset*, not an accumulating drift.
 
 The point is not that the accumulator hits some magic value, but that accumulating it
