@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.3](https://github.com/JuliaGNSS/SinCosLUT.jl/compare/v3.3.2...v3.3.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* round NCO phase index to nearest table step ([c192a16](https://github.com/JuliaGNSS/SinCosLUT.jl/commit/c192a16ae0df2d86b1856be612b40ce53171c9ad)), closes [#30](https://github.com/JuliaGNSS/SinCosLUT.jl/issues/30)
+
 ## [3.3.2](https://github.com/JuliaGNSS/SinCosLUT.jl/compare/v3.3.1...v3.3.2) (2026-09-30)
 
 No changes to the package. Replaces the accidental 4.0.0 release.
