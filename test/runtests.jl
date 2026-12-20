@@ -1,12 +1,14 @@
 using SinCosLUT, Test, SIMD
 using SinCosLUT: Portable, default_backend, backend_name, _phase_steps
 
-# Ground-truth NCO index for sample n (0-based): top log2(N) bits of the UInt32 phase
-# accumulator. acc[n] = freq_word*n + acc_offset (mod 2^32).
+# Ground-truth NCO index for sample n (0-based): the UInt32 phase accumulator
+# acc[n] = freq_word*n + acc_offset (mod 2^32) ROUNDED to the nearest of the N table steps
+# (issue #30): add half a step, then take the top log2(N) bits.
 function ref_idx(freq_word::UInt32, N, n; phase = 0)
     shift = 32 - trailing_zeros(N)
     acc_offset = UInt32(mod(_phase_steps(phase, N), N) << shift)
-    Int((freq_word * UInt32(n) + acc_offset) >> shift)
+    half_step = UInt32(1) << (shift - 1)
+    Int((freq_word * UInt32(n) + acc_offset + half_step) >> shift)
 end
 
 # Ground-truth carrier (independent of any SIMD path)
@@ -181,8 +183,13 @@ end
         b = default_backend(T, N)
         out(f, len) = (s = zeros(T, len); c = zeros(T, len);
                        generate_carrier!(s, c, tbl; frequency = f, sampling_frequency = fs, backend = b); (s, c))
-        s100,  c100  = out(100.0, 4096)
-        s100b, c100b = out(100.001, 4096)   # a 1 mHz Doppler shift must change the output
+        # A 1 mHz Doppler shift must change the output. Its frequency word differs by 1, so the
+        # two accumulators drift apart by n units after n samples; the outputs differ once a
+        # sample straddles a table boundary within that gap. 65 536 samples give ~80 boundary
+        # crossings with gaps up to 65k units (vs a ~86k-unit sample step), so many do —
+        # robust to where the boundaries sit (4096 samples had only ~5, hit or miss).
+        s100,  c100  = out(100.0, 1 << 16)
+        s100b, c100b = out(100.001, 1 << 16)
         @test (s100, c100) != (s100b, c100b)
         @test !all(==(s100[1]), s100)       # not stuck at DC
         # a tiny 0.5 Hz Doppler still advances the NCO phase — given enough samples it must
@@ -206,7 +213,42 @@ end
             θ = 2pi * cps * (i - 1)
             maxerr = max(maxerr, abs(c[i] / A - cos(θ)))
         end
-        @test maxerr < 0.11          # 64 phase steps, floored: error ≲ one step ≈ π/64 ≈ 0.098
+        @test maxerr < 0.06          # 64 phase steps, rounded: error ≲ half a step ≈ π/64 ≈ 0.049
+    end
+
+    # Issue #30: the table index must be the accumulator ROUNDED to the nearest step, not
+    # truncated — truncation makes every replica lag the true phase by π/N on average.
+    # Wipe a clean carrier off with the replica and check the mean residual phase is ~0, for
+    # every backend (default ISA, AVX2 where present, Portable), table size, the array kernel
+    # and the value-based engine.
+    @testset "no phase bias: index rounds to nearest step ($T, N=$N)" for (T, Ns) in cases, N in Ns
+        tbl = SinCosTable(T; steps = N)
+        L3 = 100_000
+        fw = UInt32(round(Int64, 0.0731 * 2.0^32))
+        θ(i) = 2π * ((fw * UInt32(i - 1)) / 2.0^32)
+        mean_resid(s, c, n = length(s)) =
+            sum(i -> rem2pi(atan(Float64(s[i]), Float64(c[i])) - θ(i), RoundNearest), 1:n) / n
+        backends = Any[default_backend(T, N), Portable()]
+        @static if Sys.ARCH in (:x86_64, :i686)
+            (T === Int8 && N == 64 && SinCosLUT.HOST_FEATURES.avx2) && push!(backends, SinCosLUT.AVX2())
+        end
+        @testset "$(backend_name(b))" for b in unique(backends)
+            s = zeros(T, L3); c = zeros(T, L3)
+            generate_carrier!(s, c, tbl, fw; backend = b)
+            @test abs(mean_resid(s, c)) < 0.05 * π / N          # was -π/N before the fix
+            # peak error is now ± half a step (was 0…one step)
+            @test maximum(i -> abs(rem2pi(atan(Float64(s[i]), Float64(c[i])) - θ(i), RoundNearest)), 1:L3) <
+                  π / N + 0.02
+            # value-based engine, same replica
+            eng = carrier_engine(tbl, fw; backend = b); W = carrier_width(eng)
+            se = zeros(T, L3); ce = zeros(T, L3); st = carrier_state(eng); i = 1
+            for _ in 1:(L3 ÷ W)
+                sv, cv = carrier_lookup(eng, st)
+                se[SIMD.VecRange{W}(i)] = sv; ce[SIMD.VecRange{W}(i)] = cv; i += W
+                st = carrier_advance(eng, st, 1)
+            end
+            @test abs(mean_resid(se, ce, (L3 ÷ W) * W)) < 0.05 * π / N
+        end
     end
 
     @testset "engine (1-wide) == carrier! ($T, N=$N)" for (T, Ns) in cases, N in Ns
@@ -507,7 +549,8 @@ end
                 s = zeros(Int8, L); c = zeros(Int8, L)
                 generate_carrier!(s, c, tbl, fw)
                 shift = _index_shift(Val(N))
-                all(i -> (k = Int((fw * UInt32(i - 1)) >> shift);
+                half = UInt32(1) << (shift - 1)
+                all(i -> (k = Int((fw * UInt32(i - 1) + half) >> shift);
                           s[i] == tbl.sin[k + 1] && c[i] == tbl.cos[k + 1]), 1:L) ||
                     error("carrier mismatch under restricted target")
                 print("NARROW_TARGET_OK")
